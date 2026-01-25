@@ -1,0 +1,16 @@
+{
+  "short_name": "HabitTrackerPro",
+  "name": "Habit Tracker Pro",
+  "icons": [
+    {
+      "src": "icon-512.PNG",
+      "type": "image/PNG",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#007aff",
+  "background_color": "#ffffff"
+}

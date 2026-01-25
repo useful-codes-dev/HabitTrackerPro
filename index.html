@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Habit Tracker Pro iOS 26</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --green-accent: #22c55e; --ios-blue: #007aff; }
+        body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, system-ui, sans-serif; letter-spacing: -0.01em; color: #1e293b; overflow-x: hidden; margin: 0; }
+        
+        /* --- PREMIUM SPLASH SCREEN --- */
+        #splash-screen {
+            position: fixed; inset: 0; background: #ffffff; z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .splash-logo-container {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            animation: premiumIn 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+        .splash-logo-icon {
+            width: 90px; height: 90px; background: linear-gradient(135deg, #007aff, #5856d6);
+            border-radius: 22px; display: flex; align-items: center; justify-content: center;
+            color: white; box-shadow: 0 20px 40px rgba(0,122,255,0.2);
+        }
+        .premium-loader {
+            position: absolute; bottom: -60px; width: 30px; height: 30px;
+            border: 3px solid #f2f2f7; border-top-color: var(--ios-blue);
+            border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes premiumIn {
+            from { transform: translateY(20px) scale(0.9); opacity: 0; filter: blur(10px); }
+            to { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .app-ready #splash-screen { opacity: 0; visibility: hidden; transform: scale(1.1); }
+
+        /* --- SAFE AREA & LAYOUT --- */
+        header#headerSection {
+            padding-top: calc(env(safe-area-inset-top) + 20px) !important;
+        }
+
+        .nav-glass {
+            position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+            width: 95%; max-width: 500px; height: 65px;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(25px) saturate(180%);
+            -webkit-backdrop-filter: blur(25px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 32px; z-index: 1000;
+            display: flex; align-items: center; justify-content: space-around;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            margin-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 55px; height: 100%; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
+        .nav-item svg { width: 24px; height: 24px; color: #94a3b8; transition: transform 0.3s, color 0.3s; }
+        .nav-item.active svg { color: var(--ios-blue); transform: translateY(-4px); }
+        
+        .nav-indicator {
+            position: absolute; bottom: 8px; width: 6px; height: 6px;
+            background: var(--ios-blue); border-radius: 50%;
+            opacity: 0; transform: scale(0); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .nav-item.active .nav-indicator { opacity: 1; transform: scale(1); }
+
+        .tab-view { display: none; animation: viewIn 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        .tab-view.active { display: block; }
+        @keyframes viewIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+        #iosModalOverlay, #financeModalOverlay, #historyModalOverlay, #habitEditOverlay, #todoEditOverlay, #habitPickerOverlay, #todoHistoryOverlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; }
+        .ios-pop { background: rgba(255, 255, 255, 0.95); width: 300px; border-radius: 20px; overflow: hidden; animation: popIn 0.3s cubic-bezier(0.4, 0, 0.2, 1.5); position: relative; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .restart-modal { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(20px); border-radius: 24px; width: 280px; padding: 24px; text-align: center; border: 1px solid rgba(255,255,255,0.4); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .restart-btn-confirm { background: #ff3b30; color: white; width: 100%; padding: 14px; border-radius: 16px; font-weight: 700; margin-bottom: 12px; }
+        .restart-btn-cancel { background: #f1f5f9; color: #64748b; width: 100%; padding: 14px; border-radius: 16px; font-weight: 700; }
+
+        .rotating { animation: spinIcon 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes spinIcon { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        .particle { position: fixed; pointer-events: none; z-index: 9999; border-radius: 2px; }
+
+        .segmented-control { position: relative; display: flex; background: rgba(118, 118, 128, 0.12); padding: 2px; border-radius: 10px; margin: 15px 0; }
+        .segment-active-bg { position: absolute; top: 2px; left: 2px; width: calc(20% - 2px); height: calc(100% - 4px); background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 1; transition: all 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.2); }
+        .week-btn { position: relative; flex: 1; padding: 8px 0; font-size: 12px; font-weight: 700; color: #64748b; z-index: 2; }
+        .week-btn.active { color: #000; }
+
+        .fin-type-control { position: relative; display: flex; background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+        .fin-type-btn { flex: 1; padding: 10px 0; font-size: 13px; font-weight: 700; color: #64748b; z-index: 2; transition: color 0.3s; }
+        .fin-type-btn.active { color: #1e293b; }
+        .fin-type-bg { position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px); background: white; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); z-index: 1; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        input[type="checkbox"] { width: 28px; height: 28px; appearance: none; border: 1.5px solid #e2e8f0; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        input[type="checkbox"]:checked { background-color: var(--green-accent); border-color: var(--green-accent); }
+        input[type="checkbox"]:checked::after { content: '✓'; color: white; font-size: 16px; font-weight: bold; display: flex; justify-content: center; align-items: center; height: 100%; }
+        .finance-card { background: white; border-radius: 16px; padding: 14px; border: 1px solid #f1f5f9; flex: 1; }
+        .badge-pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        .achievement-row { background: white; border-radius: 18px; display: flex; align-items: flex-start; padding: 16px 20px; margin-bottom: 12px; transition: all 0.2s; }
+        .achievement-num { font-size: 13px; font-weight: 800; color: #94a3b8; width: 30px; border-right: 1px solid #f1f5f9; margin-right: 15px; padding-top: 3px; }
+        .achievement-textarea { width: 100%; background: transparent; border: none; outline: none; font-size: 16px; font-weight: 600; color: #475569; resize: none; min-height: 24px; padding: 0; line-height: 1.5; }
+
+        .swipe-container { position: relative; overflow: hidden; background: #ff3b30; }
+        .swipe-content { position: relative; background: white; transition: transform 0.3s ease; z-index: 2; width: 100%; }
+        .delete-btn { position: absolute; right: 0; top: 0; height: 100%; width: 80px; background: #ff3b30; color: white; display: flex; align-items: center; justify-content: center; z-index: 1; cursor: pointer; }
+    
+        /* Daily To Do Specific */
+        .todo-item { display: flex; align-items: center; padding: 16px; background: white; border-radius: 18px; margin-bottom: 10px; border: 1px solid #f1f5f9; transition: all 0.2s; }
+        .todo-text-container { flex: 1; margin-left: 12px; display: flex; flex-direction: column; }
+        .todo-text { font-weight: 600; color: #475569; }
+        .todo-time { font-size: 10px; font-weight: 700; color: #007aff; text-transform: uppercase; margin-top: 2px; }
+        .todo-checkbox:checked + .todo-text-container .todo-text { text-decoration: line-through; color: #94a3b8; }
+        .todo-checkbox:checked + .todo-text-container .todo-time { color: #94a3b8; }
+
+        /* Sync Switch styling */
+        .sync-toggle-label { font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-right: 6px; }
+        #syncMasterSwitch { width: 32px; height: 18px; border-radius: 20px; position: relative; background: #e2e8f0; border: none; cursor: pointer; appearance: none; transition: background 0.3s; }
+        #syncMasterSwitch:checked { background: #007aff; }
+        #syncMasterSwitch::before { content: ""; position: absolute; width: 14px; height: 14px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: 0.2s; }
+        #syncMasterSwitch:checked::before { left: 16px; }
+        #syncMasterSwitch:checked::after { display: none; }
+
+        /* picker animation */
+        .picker-item { 
+            width: 100%; padding: 16px; font-weight: 700; text-align: center; 
+            border-bottom: 1px solid #f1f5f9; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); 
+            cursor: pointer; position: relative; overflow: hidden;
+        }
+        .picker-item:last-child { border-bottom: none; }
+        .picker-item:active { background: rgba(0, 122, 255, 0.05); transform: scale(0.96); color: var(--ios-blue); }
+        .picker-item.selected { color: var(--ios-blue); background: rgba(0, 122, 255, 0.03); }
+        .picker-item.selected::after { content: "●"; position: absolute; right: 20px; font-size: 10px; }
+
+        /* HISTORY CALENDAR GRID */
+        .history-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 15px; }
+        .history-day-card { background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 12px; padding: 12px 5px; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .history-day-card:active { transform: scale(0.9); background: #e2e8f0; }
+        .history-day-num { font-size: 10px; font-weight: 800; color: #94a3b8; display: block; margin-bottom: 2px; }
+        .history-day-label { font-size: 11px; font-weight: 700; color: #475569; }
+        .history-day-card.has-data { border-color: var(--ios-blue); background: white; }
+        .history-day-card.has-data .history-day-label { color: var(--ios-blue); }
+    </style>
+</head>
+<body class="bg-[#f2f2f7] min-h-screen">
+
+    <div id="splash-screen">
+        <div class="splash-logo-container">
+            <div class="splash-logo-icon">
+                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            </div>
+            <div class="premium-loader"></div>
+        </div>
+    </div>
+
+    <div id="iosModalOverlay" onclick="closeModal()">
+        <div class="restart-modal" onclick="event.stopPropagation()">
+            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            </div>
+            <h3 class="font-bold text-[18px] text-slate-900 mb-2">Reset System?</h3>
+            <p class="text-[14px] text-slate-500 mb-6 leading-relaxed">All checkboxes and finance history will be deleted. <br><b>Habit and Task lists remain unchanged.</b></p>
+            <button onclick="confirmReset()" class="restart-btn-confirm">Break and Reset</button>
+            <button onclick="closeModal()" class="restart-btn-cancel">Cancel</button>
+        </div>
+    </div>
+
+    <div id="habitEditOverlay" onclick="closeHabitModal()">
+        <div class="ios-pop !w-[310px]" onclick="event.stopPropagation()">
+            <button id="deleteHabitBtn" onclick="deleteHabit()" class="absolute top-4 right-4 text-red-500 p-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2"></path></svg>
+            </button>
+            <div class="p-6 pt-10 text-center">
+                <h3 id="habitModalTitle" class="font-bold text-[17px] mb-4">Habit</h3>
+                <input type="text" id="habitInput" class="w-full p-4 bg-slate-100 border-none rounded-2xl mb-6 outline-none font-semibold text-center focus:ring-2 focus:ring-blue-400" placeholder="Enter name..." autocomplete="off">
+                <div class="flex flex-col gap-2">
+                    <button onclick="saveHabit()" class="w-full py-4 bg-black text-white rounded-2xl font-bold">Save</button>
+                    <button onclick="closeHabitModal()" class="w-full py-2 text-slate-400 font-bold text-sm">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="todoEditOverlay" onclick="closeTodoModal()">
+        <div class="ios-pop !w-[310px]" onclick="event.stopPropagation()">
+            <button id="deleteTodoBtn" onclick="deleteTodoFromModal()" class="absolute top-4 right-4 text-red-500 p-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2"></path></svg>
+            </button>
+            <div class="p-6 pt-10 text-center">
+                <h3 id="todoModalTitle" class="font-bold text-[17px] mb-4">Task</h3>
+                <input type="text" id="todoInput" class="w-full p-4 bg-slate-100 border-none rounded-2xl mb-3 outline-none font-semibold text-center focus:ring-2 focus:ring-blue-400" placeholder="Task name..." autocomplete="off">
+                <div class="mb-4">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase block mb-2">Link to Habit (Optional)</span>
+                    <button id="habitPickerTrigger" onclick="openHabitPicker()" class="w-full p-4 bg-slate-100 border-none rounded-2xl outline-none font-bold text-center text-sm flex items-center justify-center gap-2 active:scale-95 transition-all">
+                        <span id="habitPickerText">-- No Link --</span>
+                        <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-width="3"></path></svg>
+                    </button>
+                </div>
+                <div class="mb-6">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase block mb-2">Set Reminder</span>
+                    <input type="time" id="todoTime" class="w-full p-3 bg-slate-100 border-none rounded-xl outline-none font-bold text-center">
+                </div>
+                <div class="flex flex-col gap-2">
+                    <button onclick="saveTodo()" class="w-full py-4 bg-blue-500 text-white rounded-2xl font-bold">Save</button>
+                    <button onclick="closeTodoModal()" class="w-full py-2 text-slate-400 font-bold text-sm">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="todoHistoryOverlay" onclick="closeTodoHistory()">
+        <div class="ios-pop !w-[340px] max-h-[85vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="p-4 border-b flex justify-between items-center bg-white sticky top-0 z-[10]">
+                <h3 class="font-bold text-[17px]">Task History</h3>
+                <button onclick="closeTodoHistory()" class="text-blue-500 font-bold">Close</button>
+            </div>
+            <div id="todoHistoryView" class="overflow-y-auto flex-1 bg-slate-50">
+                </div>
+        </div>
+    </div>
+
+    <div id="habitPickerOverlay" onclick="closeHabitPicker()">
+        <div class="ios-pop !w-[280px] max-h-[70vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="p-4 border-b text-center sticky top-0 bg-white/95 backdrop-blur-md z-10">
+                <span class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Select Habit</span>
+            </div>
+            <div id="habitPickerList" class="overflow-y-auto flex-1 bg-white/95 backdrop-blur-md"></div>
+            <div class="p-2 border-top bg-slate-50 text-center">
+                <button onclick="closeHabitPicker()" class="text-blue-500 font-bold text-sm py-2 w-full active:opacity-50">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="financeModalOverlay" onclick="closeFinanceModal()">
+        <div class="ios-pop" onclick="event.stopPropagation()">
+            <div class="p-6">
+                <h3 class="font-bold text-[17px] mb-5 text-center">Add Transaction</h3>
+                <div class="fin-type-control">
+                    <div id="finTypeBg" class="fin-type-bg"></div>
+                    <button onclick="setFinType('income', this)" class="fin-type-btn active">Income</button>
+                    <button onclick="setFinType('outcome', this)" class="fin-type-btn">Outcome</button>
+                </div>
+                <input type="number" id="finAmount" class="w-full p-4 bg-slate-100 border-none rounded-2xl mb-6 outline-none font-bold text-center text-xl" placeholder="Amount (UZS)" inputmode="numeric">
+                <button onclick="saveTransaction()" class="w-full py-4 bg-black text-white rounded-2xl font-bold">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyModalOverlay" onclick="closeHistoryModal()">
+        <div class="ios-pop !w-[340px] max-h-[80vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="p-4 border-b flex justify-between items-center bg-white sticky top-0 z-[10]">
+                <h3 class="font-bold text-[17px]">History</h3>
+                <button onclick="closeHistoryModal()" class="text-blue-500 font-bold">Close</button>
+            </div>
+            <div id="historyContent" class="overflow-y-auto flex-1 bg-white"></div>
+        </div>
+    </div>
+
+    <nav class="nav-glass">
+        <div class="nav-item active" onclick="switchTab('habits', this)">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            <div class="nav-indicator"></div>
+        </div>
+        <div class="nav-item" onclick="switchTab('todo', this)">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+            <div class="nav-indicator"></div>
+        </div>
+        <div class="nav-item" onclick="switchTab('stats', this)">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+            <div class="nav-indicator"></div>
+        </div>
+        <div class="nav-item" onclick="switchTab('finance', this)">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <div class="nav-indicator"></div>
+        </div>
+        <div class="nav-item" onclick="switchTab('achievements', this)">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+            <div class="nav-indicator"></div>
+        </div>
+    </nav>
+
+    <header id="headerSection" class="bg-white/80 backdrop-blur-2xl px-6 py-5 sticky top-0 z-50 border-b border-slate-200/50">
+        <div class="max-w-xl mx-auto space-y-4">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h1 id="autoMonth" class="text-3xl font-black text-slate-900 tracking-tighter uppercase italic leading-none">MONTH</h1>
+                    <div class="flex gap-4 mt-3">
+                        <div class="flex flex-col"><span class="text-[9px] font-bold text-slate-400 uppercase">Today</span><span id="autoDate" class="text-[11px] font-extrabold text-slate-600"></span></div>
+                        <div class="flex flex-col"><span class="text-[9px] font-bold text-slate-400 uppercase">Started</span><span id="startDateDisp" class="text-[11px] font-extrabold text-blue-500">Not started</span></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-5">
+                    <span id="overallPct" class="text-4xl font-black text-green-600 tracking-tighter">0%</span>
+                    <button id="resetBtn" onclick="openModal()" class="p-2.5 bg-slate-100 rounded-full text-slate-400 active:scale-90 transition-transform"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></button>
+                </div>
+            </div>
+            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div id="mainProgressBar" class="h-full bg-green-500 transition-all duration-1000" style="width: 0%"></div></div>
+        </div>
+    </header>
+
+    <main id="mainContent" class="max-w-xl mx-auto p-4 space-y-6 pb-32">
+        <div id="view-habits" class="tab-view active">
+            <div class="segmented-control"><div id="activeIndicator" class="segment-active-bg"></div><button onclick="switchWeek(1)" class="week-btn active">W1</button><button onclick="switchWeek(2)" class="week-btn">W2</button><button onclick="switchWeek(3)" class="week-btn">W3</button><button onclick="switchWeek(4)" class="week-btn">W4</button><button onclick="switchWeek(5)" class="week-btn">W5</button></div>
+            <div class="bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden main-table-box">
+                <table class="w-full border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/50 border-b border-slate-100">
+                            <th class="p-4 text-left w-[140px]">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex flex-col"><span class="text-[10px] font-black text-slate-400 uppercase">Habits</span><span id="uncompletedBadge" class="text-[9px] font-bold text-red-500 badge-pulse mt-0.5">0 LEFT</span></div>
+                                    <button onclick="openHabitModal(null)" class="w-8 h-8 bg-white rounded-full border border-slate-200 flex items-center justify-center text-slate-900 shadow-sm active:scale-90 transition-all"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"></path></svg></button>
+                                </div>
+                            </th>
+                            <th id="daysHeader" class="p-4 flex justify-around items-center text-[10px] font-black text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="habitRows"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-todo" class="tab-view">
+            <div class="flex justify-between items-center mb-4 ml-2">
+                <div class="flex flex-col">
+                    <h2 class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Daily To Do</h2>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span id="todoBadge" class="text-[9px] font-bold text-red-500 badge-pulse uppercase">0 Tasks Left</span>
+                        <div class="flex items-center ml-2 bg-slate-200 px-2 py-1 rounded-full">
+                            <span class="sync-toggle-label">Sync</span>
+                            <input type="checkbox" id="syncMasterSwitch" onchange="checkHabitSync()" checked>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openTodoHistory()" class="p-2.5 bg-white border border-slate-200 rounded-full text-slate-500 shadow-sm active:scale-90 transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </button>
+                    <button onclick="openTodoModal(null)" class="px-4 py-2 bg-blue-500 text-white rounded-full text-[10px] font-black uppercase">+ New Task</button>
+                </div>
+            </div>
+            <div id="todoList" class="space-y-2"></div>
+        </div>
+
+        <div id="view-stats" class="tab-view">
+            <div class="bg-white rounded-[1.5rem] p-6 shadow-sm border border-slate-200">
+                <div class="flex justify-between items-baseline mb-6">
+                    <h2 class="text-[11px] font-black text-slate-400 uppercase tracking-[0.15em]">📈 Monthly Progress</h2>
+                </div>
+                <div class="h-[250px]"><canvas id="perfChart"></canvas></div>
+            </div>
+        </div>
+
+        <div id="view-finance" class="tab-view">
+            <section class="space-y-4">
+                <div class="flex justify-between items-center ml-2">
+                    <h2 class="text-[11px] font-black text-slate-400 uppercase">Finance</h2>
+                    <div class="flex gap-2">
+                        <button onclick="openHistory()" class="p-2 bg-white rounded-full border border-slate-200 shadow-sm"><svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2"></path></svg></button>
+                        <button onclick="openFinanceModal()" class="px-4 py-2 bg-black text-white rounded-full text-[10px] font-black uppercase tracking-widest">+ Add</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-[1.5rem] p-5 border border-slate-200 shadow-sm text-center">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Net Balance</span>
+                    <div id="netBalance" class="text-2xl font-black text-slate-900 mt-1">0 UZS</div>
+                    <div id="netBalanceUsd" class="text-sm font-bold text-blue-500 mt-0.5">$0.00</div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="finance-card border-l-4 border-l-green-500"><span class="text-[9px] font-bold text-green-500 uppercase">Income</span><div id="totalIncome" class="text-md font-black text-slate-900 mt-1">0 UZS</div></div>
+                    <div class="finance-card border-l-4 border-l-red-500"><span class="text-[9px] font-bold text-red-500 uppercase">Outcome</span><div id="totalOutcome" class="text-md font-black text-slate-900 mt-1">0 UZS</div></div>
+                </div>
+            </section>
+        </div>
+
+        <div id="view-achievements" class="tab-view">
+            <section class="space-y-4">
+                <h2 class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-2">Monthly Achievements</h2>
+                <div class="achievement-row shadow-sm border border-slate-100"><div class="achievement-num">01</div><textarea id="achieve_1" class="achievement-textarea" placeholder="Monthly achievements..." oninput="autoExpand(this); saveAchievements()"></textarea></div>
+                <div class="achievement-row shadow-sm border border-slate-100"><div class="achievement-num">02</div><textarea id="achieve_2" class="achievement-textarea" placeholder="Mistakes..." oninput="autoExpand(this); saveAchievements()"></textarea></div>
+                <div class="achievement-row shadow-sm border border-slate-100"><div class="achievement-num">03</div><textarea id="achieve_3" class="achievement-textarea" placeholder="Notes..." oninput="autoExpand(this); saveAchievements()"></textarea></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // SERVICE WORKER REGISTRATION
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').then(reg => {
+                console.log('SW registered');
+            }).catch(err => console.log('SW error:', err));
+        }
+
+        // NOTIFICATION PERMISSION HELPER
+        function requestNotificationPermission() {
+            if ("Notification" in window && Notification.permission === "default") {
+                Notification.requestPermission();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                document.body.classList.add('app-ready');
+                requestNotificationPermission(); 
+            }, 1000);
+            
+            handleNewDay();
+            setInterval(checkReminders, 60000);
+        });
+
+        let habitsList = JSON.parse(localStorage.getItem('habits_config_v1')) || ["Wake up 5:00", "Pray 5 times", "English 1:30h", "Gym 15 min", "Sleep 22:30"];
+        let todoList = JSON.parse(localStorage.getItem('daily_todos_v1')) || [];
+        let todoArchives = JSON.parse(localStorage.getItem('todo_archives_v1')) || {}; 
+        let currentWeek = 1, chart, exchangeRate = 12850;
+        let savedData = JSON.parse(localStorage.getItem('habit_v4_data') || '{}');
+        let financeHistory = JSON.parse(localStorage.getItem('finance_history_v1') || '[]');
+        let startedTimestamp = localStorage.getItem('habit_start_timestamp');
+        let startedDate = localStorage.getItem('habit_start_date');
+        let lastVisitDate = localStorage.getItem('last_visit_date');
+        let currentFinType = 'income', editingIdx = null, editingTodoIdx = null;
+        let selectedHabitIdForTodo = null;
+
+        function handleNewDay() {
+            const today = new Date().toDateString();
+            if (lastVisitDate && lastVisitDate !== today) {
+                archivePreviousDayTasks();
+                resetTodoCheckboxesOnly();
+            }
+            localStorage.setItem('last_visit_date', today);
+        }
+
+        function archivePreviousDayTasks() {
+            if (todoList.length === 0) return;
+            const dayNum = getChallengeDay();
+            const dayKey = `Day ${dayNum}`;
+            todoArchives[dayKey] = JSON.parse(JSON.stringify(todoList));
+            localStorage.setItem('todo_archives_v1', JSON.stringify(todoArchives));
+        }
+
+        function resetTodoCheckboxesOnly() {
+            todoList = todoList.map(task => ({ ...task, completed: false }));
+            localStorage.setItem('daily_todos_v1', JSON.stringify(todoList));
+            renderTodos();
+        }
+
+        function checkReminders() {
+            const now = new Date();
+            const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+            
+            todoList.forEach(todo => {
+                if (!todo.completed && todo.time === currentTime && Notification.permission === "granted") {
+                    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                        navigator.serviceWorker.controller.postMessage({
+                            type: 'NOTIFICATION', title: 'Habit Tracker Reminder', body: `Time for: ${todo.text}`
+                        });
+                    } else {
+                        new Notification("Habit Tracker Reminder", { body: `Time for: ${todo.text}` });
+                    }
+                }
+            });
+        }
+
+        function confirmReset() {
+            closeModal();
+            const resetBtn = document.getElementById('resetBtn');
+            resetBtn.classList.add('rotating');
+            const main = document.getElementById('mainContent');
+            const header = document.getElementById('headerSection');
+            createParticles(main);
+            createParticles(header);
+            main.style.transition = 'opacity 0.5s';
+            header.style.transition = 'opacity 0.5s';
+            main.style.opacity = '0';
+            header.style.opacity = '0';
+            
+            setTimeout(() => { 
+                localStorage.removeItem('habit_v4_data');
+                localStorage.removeItem('finance_history_v1');
+                localStorage.removeItem('habit_start_date');
+                localStorage.removeItem('habit_start_timestamp');
+                localStorage.removeItem('monthly_achievements_v1');
+                localStorage.removeItem('todo_archives_v1');
+                resetTodoCheckboxesOnly();
+                location.reload(); 
+            }, 1000);
+        }
+
+        function createParticles(element) {
+            const rect = element.getBoundingClientRect();
+            const count = 50;
+            const colors = ['#007aff', '#22c55e', '#ef4444', '#cbd5e1', '#ffffff'];
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                const size = Math.random() * 8 + 4;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                const startX = rect.left + Math.random() * rect.width;
+                const startY = rect.top + Math.random() * rect.height;
+                particle.style.left = startX + 'px';
+                particle.style.top = startY + 'px';
+                document.body.appendChild(particle);
+                const destX = (Math.random() - 0.5) * 1000;
+                const destY = (Math.random() - 0.5) * 1000;
+                const rotation = Math.random() * 720;
+                particle.animate([
+                    { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+                    { transform: `translate(${destX}px, ${destY}px) rotate(${rotation}deg)`, opacity: 0 }
+                ], { duration: 800 + Math.random() * 400, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' });
+                setTimeout(() => particle.remove(), 1200);
+            }
+        }
+
+        function setFinType(type, el) {
+            currentFinType = type;
+            const bg = document.getElementById('finTypeBg');
+            bg.style.transform = type === 'income' ? 'translateX(0)' : 'translateX(100%)';
+            document.querySelectorAll('.fin-type-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById('view-' + tabId).classList.add('active');
+            el.classList.add('active');
+            if(tabId === 'stats' && chart) { setTimeout(() => chart.update(), 100); }
+        }
+
+        function autoExpand(el) { el.style.height = 'inherit'; el.style.height = (el.scrollHeight) + 'px'; }
+        
+        function saveAchievements() {
+            const data = { 1: document.getElementById('achieve_1').value, 2: document.getElementById('achieve_2').value, 3: document.getElementById('achieve_3').value };
+            localStorage.setItem('monthly_achievements_v1', JSON.stringify(data));
+        }
+
+        function loadAchievements() {
+            const data = JSON.parse(localStorage.getItem('monthly_achievements_v1') || '{}');
+            for(let i=1; i<=3; i++) { if(data[i]) { const el = document.getElementById('achieve_'+i); el.value = data[i]; autoExpand(el); } }
+        }
+
+        async function fetchExchangeRate() { try { const res = await fetch('https://open.er-api.com/v6/latest/USD'); const data = await res.json(); exchangeRate = data.rates.UZS; } catch (e) {} updateFinanceUI(); }
+        
+        function getChallengeDay() {
+            if (!startedTimestamp) return new Date().getDate();
+            const start = new Date(parseInt(startedTimestamp));
+            start.setHours(0,0,0,0);
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const diffTime = Math.abs(today - start);
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            return diffDays;
+        }
+
+        function triggerStartedDate() {
+            if (!startedDate) {
+                const now = new Date();
+                startedDate = now.toLocaleDateString();
+                startedTimestamp = now.getTime().toString();
+                localStorage.setItem('habit_start_date', startedDate);
+                localStorage.setItem('habit_start_timestamp', startedTimestamp);
+                updateCalendarHeader();
+            }
+        }
+
+        function openHabitModal(idx) {
+            editingIdx = idx;
+            const title = document.getElementById('habitModalTitle');
+            const input = document.getElementById('habitInput');
+            const delBtn = document.getElementById('deleteHabitBtn');
+            const overlay = document.getElementById('habitEditOverlay');
+            if (idx !== null) { title.innerText = "Edit Habit"; input.value = habitsList[idx]; delBtn.style.display = 'block'; }
+            else { title.innerText = "New Habit"; input.value = ''; delBtn.style.display = 'none'; }
+            overlay.style.display = 'flex';
+            setTimeout(() => input.focus(), 300);
+        }
+        function closeHabitModal() { document.getElementById('habitInput').blur(); document.getElementById('habitEditOverlay').style.display = 'none'; }
+        
+        function saveHabit() {
+            const val = document.getElementById('habitInput').value.trim();
+            if(!val) return;
+            if(editingIdx !== null) habitsList[editingIdx] = val; else habitsList.push(val);
+            syncHabits();
+        }
+
+        function deleteHabit() {
+            if(editingIdx === null) return;
+            const newData = {};
+            Object.keys(savedData).forEach(key => {
+                const [h, d] = key.split('-').map(Number);
+                if(h < editingIdx) newData[`${h}-${d}`] = true;
+                if(h > editingIdx) newData[`${h-1}-${d}`] = true;
+            });
+            savedData = newData; habitsList.splice(editingIdx, 1); syncHabits();
+        }
+
+        function syncHabits() {
+            localStorage.setItem('habits_config_v1', JSON.stringify(habitsList));
+            localStorage.setItem('habit_v4_data', JSON.stringify(savedData));
+            renderTable(); updateStats(); closeHabitModal();
+        }
+
+        function openHabitPicker() {
+            const listContainer = document.getElementById('habitPickerList');
+            let options = `<div class="picker-item ${selectedHabitIdForTodo === null ? 'selected' : ''}" onclick="selectHabitForTodo(null)">-- No Link --</div>`;
+            habitsList.forEach((h, i) => {
+                options += `<div class="picker-item ${selectedHabitIdForTodo === i ? 'selected' : ''}" onclick="selectHabitForTodo(${i})">${h}</div>`;
+            });
+            listContainer.innerHTML = options;
+            document.getElementById('habitPickerOverlay').style.display = 'flex';
+        }
+
+        function closeHabitPicker() { document.getElementById('habitPickerOverlay').style.display = 'none'; }
+
+        function selectHabitForTodo(idx) {
+            selectedHabitIdForTodo = idx;
+            const textEl = document.getElementById('habitPickerText');
+            textEl.innerText = idx !== null ? habitsList[idx] : '-- No Link --';
+            closeHabitPicker();
+        }
+
+        function openTodoHistory() {
+            renderHistoryGrid();
+            document.getElementById('todoHistoryOverlay').style.display = 'flex';
+        }
+
+        function closeTodoHistory() { document.getElementById('todoHistoryOverlay').style.display = 'none'; }
+
+        function renderHistoryGrid() {
+            const container = document.getElementById('todoHistoryView');
+            let html = `<div class="history-grid">`;
+            for(let i=1; i<=31; i++) {
+                const dayKey = `Day ${i}`;
+                const hasData = todoArchives[dayKey] && todoArchives[dayKey].length > 0;
+                html += `
+                    <div class="history-day-card ${hasData ? 'has-data' : ''}" onclick="${hasData ? `viewDayArchive('${dayKey}')` : ''}">
+                        <span class="history-day-num">${i < 10 ? '0'+i : i}</span>
+                        <span class="history-day-label">DAY ${i}</span>
+                    </div>
+                `;
+            }
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function viewDayArchive(dayKey) {
+            const tasks = todoArchives[dayKey];
+            const container = document.getElementById('todoHistoryView');
+            let html = `
+                <div class="p-4">
+                    <button onclick="renderHistoryGrid()" class="mb-4 flex items-center text-blue-500 font-bold text-sm">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="3"></path></svg> Back to Days
+                    </button>
+                    <h4 class="text-xl font-black text-slate-900 mb-4">${dayKey} Archive</h4>
+                    <div class="space-y-2">
+            `;
+            tasks.forEach(t => {
+                html += `
+                    <div class="flex items-center p-4 bg-white rounded-xl border border-slate-100">
+                        <div class="w-6 h-6 rounded-full border-2 ${t.completed ? 'bg-green-500 border-green-500' : 'border-slate-200'} flex items-center justify-center mr-3">
+                            ${t.completed ? '<svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke-width="3"></path></svg>' : ''}
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="font-bold ${t.completed ? 'text-slate-400 line-through' : 'text-slate-700'}">${t.text}</span>
+                            <span class="text-[10px] text-slate-400 uppercase font-bold">${t.time || 'No time'}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div></div>`;
+            container.innerHTML = html;
+        }
+
+        function openTodoModal(idx) { 
+            editingTodoIdx = idx;
+            const title = document.getElementById('todoModalTitle');
+            const input = document.getElementById('todoInput');
+            const timeInput = document.getElementById('todoTime');
+            const delBtn = document.getElementById('deleteTodoBtn');
+            const overlay = document.getElementById('todoEditOverlay');
+            timeInput.onfocus = () => requestNotificationPermission();
+
+            if (idx !== null) { 
+                title.innerText = "Edit Task"; 
+                input.value = todoList[idx].text; 
+                timeInput.value = todoList[idx].time || "";
+                selectedHabitIdForTodo = (todoList[idx].linkedHabit !== null && todoList[idx].linkedHabit !== undefined) ? todoList[idx].linkedHabit : null;
+                delBtn.style.display = 'block'; 
+            } else { 
+                title.innerText = "New Task"; 
+                input.value = ''; 
+                timeInput.value = '';
+                selectedHabitIdForTodo = null;
+                delBtn.style.display = 'none'; 
+            }
+            document.getElementById('habitPickerText').innerText = selectedHabitIdForTodo !== null ? habitsList[selectedHabitIdForTodo] : '-- No Link --';
+            overlay.style.display = 'flex'; 
+            setTimeout(() => input.focus(), 300); 
+        }
+
+        function closeTodoModal() { document.getElementById('todoInput').blur(); document.getElementById('todoEditOverlay').style.display = 'none'; }
+        
+        function saveTodo() {
+            const val = document.getElementById('todoInput').value.trim();
+            const time = document.getElementById('todoTime').value;
+            const link = selectedHabitIdForTodo;
+            if(!val) return;
+            const todoData = { 
+                text: val, 
+                completed: editingTodoIdx !== null ? todoList[editingTodoIdx].completed : false, 
+                time: time,
+                linkedHabit: link
+            };
+            if (editingTodoIdx !== null) todoList[editingTodoIdx] = todoData;
+            else todoList.push(todoData);
+            localStorage.setItem('daily_todos_v1', JSON.stringify(todoList));
+            checkHabitSync(); renderTodos(); closeTodoModal();
+        }
+
+        function checkHabitSync() {
+            const isSyncOn = document.getElementById('syncMasterSwitch').checked;
+            if (!isSyncOn) { renderTable(); updateStats(); return; }
+            const currentDay = getChallengeDay();
+            habitsList.forEach((_, hIdx) => {
+                const linkedTasks = todoList.filter(t => t.linkedHabit === hIdx);
+                if (linkedTasks.length > 0) {
+                    const allDone = linkedTasks.every(t => t.completed);
+                    if (allDone) {
+                        triggerStartedDate();
+                        const key = `${hIdx}-${getChallengeDay()}`;
+                        savedData[key] = true;
+                    } else {
+                        const key = `${hIdx}-${currentDay}`;
+                        delete savedData[key];
+                    }
+                }
+            });
+            localStorage.setItem('habit_v4_data', JSON.stringify(savedData));
+            renderTable(); updateStats();
+        }
+
+        function deleteTodoFromModal() {
+            if(editingTodoIdx === null) return;
+            todoList.splice(editingTodoIdx, 1);
+            localStorage.setItem('daily_todos_v1', JSON.stringify(todoList));
+            checkHabitSync(); renderTodos(); closeTodoModal();
+        }
+
+        function toggleTodo(idx) {
+            todoList[idx].completed = !todoList[idx].completed;
+            localStorage.setItem('daily_todos_v1', JSON.stringify(todoList));
+            checkHabitSync();
+            renderTodos();
+        }
+
+        function renderTodos() {
+            const container = document.getElementById('todoList');
+            const badge = document.getElementById('todoBadge');
+            let leftCount = todoList.filter(t => !t.completed).length;
+            badge.innerText = `${leftCount} Tasks Left`;
+            badge.style.color = leftCount === 0 ? '#22c55e' : '#ef4444';
+            container.innerHTML = todoList.length ? todoList.map((t, i) => `
+                <div class="swipe-container rounded-[18px] mb-2 overflow-hidden shadow-sm">
+                    <div class="delete-btn" onclick="openTodoModal(${i})">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" stroke-width="2"></path></svg>
+                    </div>
+                    <div class="swipe-content todo-item mb-0" ontouchstart="handleTouchStart(event)" ontouchmove="handleTouchMove(event, this)" ontouchend="handleTouchEnd(event, this)">
+                        <input type="checkbox" class="todo-checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTodo(${i})">
+                        <div class="todo-text-container" onclick="openTodoModal(${i})">
+                            <span class="todo-text">${t.text}</span>
+                            <div class="flex gap-2">
+                                ${t.linkedHabit !== null && t.linkedHabit !== undefined ? `<span class="text-[8px] font-bold bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded uppercase">🔗 ${habitsList[t.linkedHabit]}</span>` : ''}
+                                ${t.time ? `<span class="todo-time">🔔 ${t.time}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('') : '<div class="p-10 text-center text-slate-400 font-bold">No tasks for today!</div>';
+        }
+
+        function updateUncompletedBadge() {
+            const day = getChallengeDay();
+            const badge = document.getElementById('uncompletedBadge');
+            let count = habitsList.length - habitsList.filter((_, i) => savedData[`${i}-${day}`]).length;
+            badge.innerText = `${count} LEFT`;
+            badge.style.color = count === 0 ? '#22c55e' : '#ef4444';
+        }
+
+        let startX = 0;
+        function handleTouchStart(e) { startX = e.touches[0].clientX; }
+        function handleTouchMove(e, el) {
+            let diff = startX - e.touches[0].clientX;
+            if (diff > 0 && diff < 100) { el.style.transform = `translateX(-${diff}px)`; }
+        }
+        function handleTouchEnd(e, el) {
+            let diff = startX - e.changedTouches[0].clientX;
+            if (diff > 50) { el.style.transform = `translateX(-80px)`; } else { el.style.transform = `translateX(0)`; }
+        }
+
+        function openFinanceModal() { document.getElementById('financeModalOverlay').style.display = 'flex'; setTimeout(() => document.getElementById('finAmount').focus(), 300); }
+        function closeFinanceModal() { document.getElementById('financeModalOverlay').style.display = 'none'; }
+        
+        function deleteTransaction(index, btnElement) {
+            const container = btnElement.closest('.swipe-container');
+            createParticles(container);
+            container.style.transition = 'all 0.4s ease'; container.style.opacity = '0'; container.style.transform = 'scale(0.8)';
+            setTimeout(() => {
+                const actualIndex = financeHistory.length - 1 - index;
+                financeHistory.splice(actualIndex, 1);
+                localStorage.setItem('finance_history_v1', JSON.stringify(financeHistory));
+                openHistory(); updateFinanceUI();
+            }, 400);
+        }
+
+        function openHistory() {
+            const container = document.getElementById('historyContent');
+            const historyCopy = [...financeHistory].reverse();
+            container.innerHTML = historyCopy.length ? historyCopy.map((h, i) => `
+                <div class="swipe-container border-b border-slate-50">
+                    <div class="delete-btn" onclick="deleteTransaction(${i}, this)">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </div>
+                    <div class="swipe-content flex justify-between p-4" ontouchstart="handleTouchStart(event)" ontouchmove="handleTouchMove(event, this)" ontouchend="handleTouchEnd(event, this)">
+                        <div><div class="font-bold ${h.type === 'income' ? 'text-green-600' : 'text-red-500'}">${h.type.toUpperCase()}</div><div class="text-[10px] text-slate-400">${h.date}</div></div>
+                        <div class="font-black">${Number(h.amount).toLocaleString()} UZS</div>
+                    </div>
+                </div>`).join('') : '<div class="p-10 text-center text-slate-400">No data</div>';
+            document.getElementById('historyModalOverlay').style.display = 'flex';
+        }
+
+        function closeHistoryModal() { document.getElementById('historyModalOverlay').style.display = 'none'; }
+        
+        function saveTransaction() {
+            const amount = document.getElementById('finAmount').value;
+            const type = currentFinType; 
+            if(!amount || amount <= 0) return;
+            financeHistory.push({ type, amount: Number(amount), date: new Date().toLocaleString() });
+            localStorage.setItem('finance_history_v1', JSON.stringify(financeHistory));
+            document.getElementById('finAmount').value = ''; closeFinanceModal(); updateFinanceUI();
+        }
+
+        function updateFinanceUI() {
+            const totals = financeHistory.reduce((acc, curr) => { acc[curr.type] += curr.amount; return acc; }, { income: 0, outcome: 0 });
+            const netVal = totals.income - totals.outcome;
+            document.getElementById('netBalance').innerText = netVal.toLocaleString() + ' UZS';
+            document.getElementById('netBalanceUsd').innerText = `$${(netVal / exchangeRate).toFixed(2)}`;
+            document.getElementById('totalIncome').innerText = totals.income.toLocaleString() + ' UZS';
+            document.getElementById('totalOutcome').innerText = totals.outcome.toLocaleString() + ' UZS';
+        }
+
+        function renderTable() {
+            const startDay = (currentWeek - 1) * 7 + 1, endDay = Math.min(currentWeek * 7, 31);
+            let hHtml = ''; for(let d = startDay; d <= endDay; d++) hHtml += `<span class="w-8 text-center">${d}</span>`;
+            document.getElementById('daysHeader').innerHTML = hHtml;
+            let rowsHtml = '';
+            habitsList.forEach((name, hIdx) => {
+                rowsHtml += `<tr class="border-b border-slate-50">
+                    <td class="p-4 text-xs font-bold text-slate-600 truncate" onclick="openHabitModal(${hIdx})">${name}</td>
+                    <td class="p-4 flex justify-around items-center">`;
+                for(let d = startDay; d <= endDay; d++) {
+                    const isChecked = savedData[`${hIdx}-${d}`] ? 'checked' : '';
+                    rowsHtml += `<input type="checkbox" data-h="${hIdx}" data-d="${d}" ${isChecked} onchange="handleCheck(this)">`;
+                }
+                rowsHtml += `</td></tr>`;
+            });
+            document.getElementById('habitRows').innerHTML = rowsHtml;
+            updateUncompletedBadge();
+        }
+
+        function handleCheck(el) {
+            triggerStartedDate();
+            const key = `${el.dataset.h}-${el.dataset.d}`;
+            if(el.checked) savedData[key] = true; else delete savedData[key];
+            localStorage.setItem('habit_v4_data', JSON.stringify(savedData)); updateStats(); updateUncompletedBadge();
+        }
+
+        function switchWeek(w) {
+            document.getElementById('activeIndicator').style.transform = `translateX(${(w - 1) * 100}%)`;
+            document.querySelectorAll('.week-btn').forEach((b, i) => b.classList.toggle('active', i === w - 1));
+            currentWeek = w; renderTable();
+        }
+
+        function updateStats() {
+            const totalChecked = Object.keys(savedData).length;
+            const possible = habitsList.length * 31;
+            const pct = possible > 0 ? Math.round((totalChecked / possible) * 100) : 0;
+            document.getElementById('overallPct').innerText = pct + '%';
+            document.getElementById('mainProgressBar').style.width = pct + '%';
+            if(chart) { 
+                const dailyStats = Array(31).fill(0).map((_, i) => {
+                    const day = i + 1;
+                    const count = Object.keys(savedData).filter(k => k.split('-')[1] == day).length;
+                    return habitsList.length ? Math.round((count/habitsList.length)*100) : 0;
+                });
+                chart.data.datasets[0].data = dailyStats; chart.update(); 
+            }
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('perfChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line', data: { 
+                    labels: Array.from({length: 31}, (_, i) => i + 1), 
+                    datasets: [{ 
+                        data: [], borderColor: '#22c55e', borderWidth: 3, pointRadius: 4, pointHoverRadius: 8, tension: 0.4, fill: true, backgroundColor: 'rgba(34, 197, 94, 0.1)' 
+                    }] 
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            titleColor: '#1e293b',
+                            titleFont: { weight: 'bold', size: 12 },
+                            bodyColor: '#007aff',
+                            bodyFont: { weight: 'black', size: 14 },
+                            borderColor: 'rgba(0,0,0,0.05)',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
+                            callbacks: {
+                                title: (items) => `Day ${items[0].label}`,
+                                label: (item) => `Completed: ${item.formattedValue}%`
+                            }
+                        }
+                    },
+                    scales: { y: { display: false, max: 100, min: 0 }, x: { grid: { display: false }, ticks: { font: { size: 9 }, color: '#94a3b8' } } }
+                }
+            });
+        }
+
+        function updateCalendarHeader() {
+            const now = new Date();
+            document.getElementById('autoMonth').innerText = now.toLocaleString('en-US', { month: 'long' });
+            document.getElementById('autoDate').innerText = now.toLocaleDateString();
+            document.getElementById('startDateDisp').innerText = startedDate || "Not started";
+        }
+
+        function openModal() { document.getElementById('iosModalOverlay').style.display = 'flex'; }
+        function closeModal() { document.getElementById('iosModalOverlay').style.display = 'none'; }
+
+        window.onload = () => {
+            updateCalendarHeader(); renderTable(); renderTodos(); initChart(); updateStats(); fetchExchangeRate(); loadAchievements();
+        };
+    </script>
+</body>
+</html>
